@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/@mentra/miniapp-cli/schema/miniapp.schema.json",
   "packageName": "com.githubusercontent.raw.mentraos4g2",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "name": "G2 Assistant",
   "description": "Tasks, reminders and research by voice",
   "icon": "icon.png",
@@ -28,10 +28,15 @@
   ],
   "minHostVersion": "3.5.0",
   "bundle": {
-    "url": "com.githubusercontent.raw.mentraos4g2-0.3.0-44eb1c18.zip",
-    "sha256": "44eb1c186bebb090182b05ed61321e1db71e28cfd3a6901bee0e75c1cae25594"
+    "url": "com.githubusercontent.raw.mentraos4g2-0.3.1-6dc34ea0.zip",
+    "sha256": "6dc34ea0f6296538d50f22d4d6c9319f673550ec0dff1929095cba9b85d77c27"
   },
   "versions": [
+    {
+      "version": "0.3.1",
+      "url": "com.githubusercontent.raw.mentraos4g2-0.3.1-6dc34ea0.zip",
+      "sha256": "6dc34ea0f6296538d50f22d4d6c9319f673550ec0dff1929095cba9b85d77c27"
+    },
     {
       "version": "0.3.0",
       "url": "com.githubusercontent.raw.mentraos4g2-0.3.0-44eb1c18.zip",
