@@ -289,7 +289,7 @@ export class Assistant {
       article = await this.research(question)
     } catch {
       this.saveAnswers([{id, question, title: null, text: ""}, ...this.answers])
-      return void this.showIdle(`No connection.\nI'll look it up later:\n${question}`)
+      return void this.showIdle(`Can't reach Wikipedia.\nI'll look it up later:\n${question}`)
     }
     if (!article) return void this.showIdle(`Nothing found:\n${question}`)
     this.saveAnswers([{id, question, ...article}, ...this.answers])

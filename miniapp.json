@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/@mentra/miniapp-cli/schema/miniapp.schema.json",
   "packageName": "com.githubusercontent.raw.mentraos4g2",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "name": "G2 Assistant",
   "description": "Tasks, reminders and research by voice",
   "icon": "icon.png",

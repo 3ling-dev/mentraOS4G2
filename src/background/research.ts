@@ -12,9 +12,15 @@ const topic = (question: string) =>
     .replace(/^(?:what|who|where|when|why|how|which)(?:'s| is| are| was| were| did| does| do)?\s+/i, "")
     .replace(/^(?:a|an|the)\s+/i, "")
 
+/** Without line breaks and the phonetic spelling after a name, which the glasses have no room for. */
+const tidy = (extract: string) =>
+  extract.replace(/\s*\([^()]*[\[əɛɪʊɔæˈː][^()]*\)/g, "").replace(/\s+/g, " ").trim()
+
 interface Page {
   title: string
   extract?: string
+  /** Present on pages that only list the meanings of a word. */
+  pageprops?: {disambiguation?: string}
   index: number
 }
 
@@ -28,10 +34,11 @@ export async function lookUp(question: string, fetcher: typeof fetch = fetch): P
     generator: "search",
     gsrsearch: topic(question),
     gsrlimit: "3",
-    prop: "extracts",
+    prop: "extracts|pageprops",
+    ppprop: "disambiguation",
     exintro: "1",
     explaintext: "1",
-    exsentences: "4",
+    exchars: "900",
     format: "json",
     formatversion: "2",
   }
@@ -47,8 +54,8 @@ export async function lookUp(question: string, fetcher: typeof fetch = fetch): P
     const {query: result} = (await response.json()) as {query?: {pages: Page[]}}
     const best = (result?.pages ?? [])
       .sort((a, b) => a.index - b.index)
-      .find(({extract}) => extract?.trim() && !/\bmay (?:also )?refer to\b/.test(extract))
-    return best ? {title: best.title, text: best.extract!.replace(/\s+/g, " ").trim()} : null
+      .find(({extract, pageprops}) => extract?.trim() && pageprops?.disambiguation === undefined)
+    return best ? {title: best.title, text: tidy(best.extract!)} : null
   } finally {
     clearTimeout(timeout)
   }
