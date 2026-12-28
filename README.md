@@ -1,6 +1,6 @@
 # G2 Assistant
 
-Miniapp for the Mentra App: tasks and reminders by voice on the Even Realities G2. Tap the glasses, speak one sentence, done.
+Miniapp for the Mentra App: tasks and reminders by voice on the Even Realities G2. Tap the glasses and speak. Two seconds of silence, or another tap, end the command.
 
 - Speech is transcribed on the iPhone only (`localOnly`). Commands are matched by rules, so there is no AI service and no API key.
 - Items are stored on the phone. A due reminder stays on the glasses until a tap finishes it.

@@ -6,6 +6,11 @@ const LANGUAGE = "en-US"
 const STORAGE_KEY = "items"
 const CHECK_MS = 5_000
 const LISTEN_MS = 20_000
+/**
+ * How long a pause ends the command. The phone's recognizer already ends a line after 0.8 s of silence, which
+ * cuts sentences at every breath, so lines are joined until the person is quiet for this long.
+ */
+const PAUSE_MS = 2_000
 const MESSAGE_MS = 6_000
 
 const SPEECH_TEXT = {
@@ -20,6 +25,10 @@ const time = (at: number, now: Date) => {
   const clock = `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`
   return date.toDateString() === now.toDateString() ? clock : `${date.getDate()}.${date.getMonth() + 1}. ${clock}`
 }
+
+/** The recognizer may close each line with a full stop, which isn't the end of the sentence. */
+const joinLines = (before: string, line: string) =>
+  before ? `${before.replace(/[.,!?]+$/, "")} ${line.trim()}` : line.trim()
 
 /**
  * Tasks and reminders by voice. Everything stays on the phone: speech is only transcribed there
@@ -40,6 +49,7 @@ export class Assistant {
   constructor(
     private readonly session: MiniappSession,
     private readonly now: () => Date = () => new Date(),
+    private readonly pauseMs = PAUSE_MS,
   ) {}
 
   start(): void {
@@ -83,6 +93,8 @@ export class Assistant {
       this.due = null
       this.remove(id)
       void this.show("Done")
+    } else if (this.stopListening && this.heard) {
+      this.finishCommand()
     } else if (this.stopListening) {
       this.endListening()
       this.untimed = null
@@ -97,33 +109,40 @@ export class Assistant {
     this.heard = ""
     void this.show(prompt, 0)
     const {transcription} = this.session
-    const stopSpeech = transcription.forLanguage(LANGUAGE, ({text, isFinal}) => {
-      this.heard = text
-      this.publish()
-      if (!isFinal || !text.trim()) {
-        if (text) void this.show(text, 0)
-        return
-      }
+    let lines = ""
+    let timeout = setTimeout(() => {
       this.endListening()
-      void this.ready.then(() => this.handle(text))
+      this.untimed = null
+      void this.show("Nothing heard")
+    }, LISTEN_MS)
+    const stopSpeech = transcription.forLanguage(LANGUAGE, ({text, isFinal}) => {
+      if (!text.trim()) return
+      this.heard = joinLines(lines, text)
+      if (isFinal) lines = this.heard
+      clearTimeout(timeout)
+      timeout = setTimeout(() => this.finishCommand(), this.pauseMs)
+      void this.show(this.heard, 0)
+      this.publish()
     }, {processing: "localOnly"})
     const stopStatus = transcription.onModelStatus(({state, progress, reason}) => {
       const detail = state === "downloading" ? `${progress ?? 0}%` : state === "unavailable" ? reason : ""
       this.speech = detail ? `${SPEECH_TEXT[state]}: ${detail}` : SPEECH_TEXT[state]
       if (state !== "ready") void this.show(this.speech, 0)
+      else if (!this.heard) void this.show(prompt, 0)
       this.publish()
     })
-    const timeout = setTimeout(() => {
-      this.endListening()
-      this.untimed = null
-      void this.show("Nothing heard")
-    }, LISTEN_MS)
     this.stopListening = () => {
       clearTimeout(timeout)
       stopSpeech()
       stopStatus()
     }
     this.publish()
+  }
+
+  private finishCommand(): void {
+    const {heard} = this
+    this.endListening()
+    void this.ready.then(() => this.handle(heard))
   }
 
   private endListening(): void {

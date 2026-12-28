@@ -6,7 +6,7 @@ import {Assistant} from "./Assistant"
 async function setup(items: Item[] = []) {
   const fake = fakeSession<Channels>({storage: {items: JSON.stringify(items)}})
   let now = new Date(2026, 11, 28, 15, 0)
-  const assistant = new Assistant(fake.session as never, () => now)
+  const assistant = new Assistant(fake.session as never, () => now, 80)
   assistant.start()
   fake.connect()
   await fake.settled()
@@ -19,7 +19,7 @@ async function setup(items: Item[] = []) {
     say: async (text: string) => {
       await fake.say(text)
       await fake.settled()
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await new Promise((resolve) => setTimeout(resolve, 100))
     },
     setTime: (hour: number, minute = 0) => {
       now = new Date(2026, 11, 28, hour, minute)
@@ -61,6 +61,36 @@ test("reminds at the time, until a tap finishes it", async () => {
   expect(shown()).toContain("Reminder 17:00\nCall mom")
   tap()
   expect(shown()).toBe("Done")
+  expect(stored()).toEqual([])
+})
+
+test("joins lines the recognizer splits at short pauses", async () => {
+  const {fake, tap, say, stored} = await setup()
+  tap()
+  fake.hear("Remind me.")
+  fake.hear("to call", false)
+  fake.hear("To call the dentist.")
+  expect(stored()).toEqual([])
+  await say("Tomorrow at nine.")
+  expect(stored()).toEqual([{id: 1, text: "Call the dentist", at: new Date(2026, 11, 29, 9).getTime()}])
+})
+
+test("a tap ends the command without waiting for the pause", async () => {
+  const {fake, tap, stored} = await setup()
+  tap()
+  fake.hear("buy milk and", true)
+  fake.hear("some bread", false)
+  tap()
+  await Promise.resolve()
+  await fake.settled()
+  expect(stored().map((item) => item.text)).toEqual(["Buy milk and some bread"])
+})
+
+test("a tap before any speech cancels", async () => {
+  const {tap, shown, stored} = await setup()
+  tap()
+  tap()
+  expect(shown()).toBe("Cancelled")
   expect(stored()).toEqual([])
 })
 

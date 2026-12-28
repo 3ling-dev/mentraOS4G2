@@ -23,7 +23,7 @@ export function App() {
         Speech: {state.speech}
       </p>
       <button type="button" onClick={() => mentra.send("listen", {})}>
-        {state.listening ? "Cancel" : "Speak"}
+        {!state.listening ? "Speak" : state.heard ? "Finish" : "Cancel"}
       </button>
       {state.listening && <p aria-live="polite">{state.heard || "Listening …"}</p>}
       <form onSubmit={add}>
