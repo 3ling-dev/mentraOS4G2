@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/@mentra/miniapp-cli/schema/miniapp.schema.json",
+  "packageName": "com.githubusercontent.raw.mentraos4g2",
+  "version": "0.2.0",
+  "name": "G2 Assistant",
+  "description": "Tasks and reminders by voice, offline",
+  "icon": "icon.png",
+  "type": "standard",
+  "entry": {
+    "background": "background/index.js",
+    "ui": "ui/index.html"
+  },
+  "permissions": [
+    {
+      "type": "MICROPHONE",
+      "description": "Turns your speech into tasks and reminders on this iPhone."
+    }
+  ],
+  "hardwareRequirements": [
+    {
+      "type": "DISPLAY",
+      "level": "REQUIRED"
+    },
+    {
+      "type": "MICROPHONE",
+      "level": "REQUIRED"
+    }
+  ],
+  "minHostVersion": "3.5.0",
+  "bundle": {
+    "url": "com.githubusercontent.raw.mentraos4g2-0.2.0-cfc2aafa.zip",
+    "sha256": "cfc2aafac071c8a5d1a372a51b4d3cccd86f97e54b85ba7c356bf426006c1bc2"
+  },
+  "versions": [
+    {
+      "version": "0.2.0",
+      "url": "com.githubusercontent.raw.mentraos4g2-0.2.0-cfc2aafa.zip",
+      "sha256": "cfc2aafac071c8a5d1a372a51b4d3cccd86f97e54b85ba7c356bf426006c1bc2"
+    }
+  ]
+}
