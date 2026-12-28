@@ -1,12 +1,13 @@
 import {expect, test} from "bun:test"
 import {fakeSession} from "@mentra/miniapp/testing"
-import type {Channels, Item} from "../shared/channels"
+import type {Answer, Channels, Item} from "../shared/channels"
 import {Assistant} from "./Assistant"
+import type {Article} from "./research"
 
-async function setup(items: Item[] = []) {
+async function setup(items: Item[] = [], research: (question: string) => Promise<Article | null> = async () => null) {
   const fake = fakeSession<Channels>({storage: {items: JSON.stringify(items)}})
   let now = new Date(2026, 11, 28, 15, 0)
-  const assistant = new Assistant(fake.session as never, () => now, 80)
+  const assistant = new Assistant(fake.session as never, () => now, 80, research)
   assistant.start()
   fake.connect()
   await fake.settled()
@@ -15,6 +16,8 @@ async function setup(items: Item[] = []) {
     assistant,
     shown: () => (fake.called(fake.session.display.render).at(-1)?.[0][0] as {text: string} | undefined)?.text,
     stored: () => JSON.parse(fake.storage.get("items")!) as Item[],
+    answers: () => JSON.parse(fake.storage.get("answers") ?? "[]") as Answer[],
+    swipe: (kind = "swipe_down") => fake.emit(fake.session.input.onTouch, {kind} as never),
     tap: () => fake.emit(fake.session.input.onTouch, {kind: "single_tap"} as never),
     say: async (text: string) => {
       await fake.say(text)
@@ -138,4 +141,98 @@ test("lists tasks", async () => {
   tap()
   await say("show my tasks")
   expect(shown()).toBe("• Buy milk")
+})
+
+const DAY = 24 * 60 * 60_000
+const at = (hour: number, minute = 0) => new Date(2026, 11, 28, hour, minute).getTime()
+
+test("a repeating reminder comes back the next day", async () => {
+  const {tap, setTime, stored} = await setup([{id: 1, text: "Stretch", at: at(16), repeat: "day"}])
+  setTime(16)
+  tap()
+  expect(stored()).toEqual([{id: 1, text: "Stretch", at: at(16) + DAY, repeat: "day"}])
+})
+
+test("a swipe snoozes a due reminder for ten minutes", async () => {
+  const {swipe, tap, setTime, shown, stored} = await setup([{id: 1, text: "Stretch", at: at(16), repeat: "day"}])
+  setTime(16)
+  swipe()
+  expect(stored()[0]!.snoozedTo).toBe(at(16, 10))
+  expect(shown()).toBe("Again at 16:10")
+  setTime(16, 10)
+  expect(shown()).toContain("Stretch")
+  tap()
+  expect(stored()).toEqual([{id: 1, text: "Stretch", at: at(16) + DAY, repeat: "day"}])
+})
+
+test("moves, deletes and undoes", async () => {
+  const {tap, say, stored} = await setup([{id: 1, text: "Call mom", at: at(17)}])
+  tap()
+  await say("move call mom to six pm")
+  expect(stored()[0]!.at).toBe(at(18))
+  tap()
+  await say("delete call mom")
+  expect(stored()).toEqual([])
+  tap()
+  await say("undo")
+  expect(stored()).toEqual([{id: 1, text: "Call mom", at: at(18)}])
+})
+
+test("swipes open the list and page through it", async () => {
+  const {swipe, shown} = await setup(Array.from({length: 8}, (_, i) => ({id: i + 1, text: `Task ${i + 1}`, at: null})))
+  swipe()
+  await Promise.resolve()
+  expect(shown()).toContain("• Task 1\n")
+  expect(shown()).toContain("1/2")
+  swipe()
+  expect(shown()).toContain("Task 7")
+  swipe()
+  expect(shown()).toContain("Task 7")
+  swipe("swipe_up")
+  expect(shown()).toContain("• Task 1\n")
+})
+
+test("looks a question up and keeps the answer", async () => {
+  const asked: string[] = []
+  const {tap, say, shown, answers} = await setup([], async (question) => {
+    asked.push(question)
+    return {title: "Ada Lovelace", text: "Ada Lovelace was an English mathematician."}
+  })
+  tap()
+  await say("who was Ada Lovelace?")
+  expect(asked).toEqual(["Who was Ada Lovelace"])
+  expect(shown()).toContain("English mathematician")
+  expect(answers()[0]).toMatchObject({title: "Ada Lovelace", question: "Who was Ada Lovelace"})
+})
+
+test("only a question goes online", async () => {
+  let calls = 0
+  const {tap, say} = await setup([], async () => (calls++, null))
+  for (const speech of ["buy milk", "remind me to call mom at five", "show my tasks", "buy milk is done"]) {
+    tap()
+    await say(speech)
+  }
+  expect(calls).toBe(0)
+})
+
+test("a question asked offline is answered later", async () => {
+  let online = false
+  const {assistant, tap, say, shown, answers} = await setup([], async () => {
+    if (!online) throw new Error("offline")
+    return {title: "Photosynthesis", text: "Plants turn light into energy."}
+  })
+  tap()
+  await say("look up photosynthesis")
+  expect(shown()).toContain("later")
+  await assistant.retryQuestions()
+  expect(answers()[0]!.title).toBeNull()
+  online = true
+  await assistant.retryQuestions()
+  expect(answers()).toHaveLength(1)
+  expect(answers()[0]!.text).toBe("Plants turn light into energy.")
+})
+
+test("keeps the items of version 0.2", async () => {
+  const {fake} = await setup([{id: 1, text: "Buy milk", at: null}])
+  expect(fake.last("state")).toMatchObject({items: [{text: "Buy milk"}], answers: [], canUndo: false})
 })
